@@ -183,19 +183,19 @@ namespace CodeCoverageSummary
                                    where item.Name == "lines-covered"
                                    select item;
 
-                if (!linesCovered.Any())
-                    throw new Exception("Overall lines covered not found");
+                //if (!linesCovered.Any())
+                //    throw new Exception("Overall lines covered not found");
 
-                summary.LinesCovered += int.Parse(linesCovered.First().Value, CultureInfo.InvariantCulture);
+                summary.LinesCovered += int.Parse(linesCovered.FirstOrDefault()?.Value ?? "0", CultureInfo.InvariantCulture);
 
                 var linesValid = from item in coverage.Attributes()
                                  where item.Name == "lines-valid"
                                  select item;
 
-                if (!linesValid.Any())
-                    throw new Exception("Overall lines valid not found");
+                //if (!linesValid.Any())
+                //    throw new Exception("Overall lines valid not found");
 
-                summary.LinesValid += int.Parse(linesValid.First().Value, CultureInfo.InvariantCulture);
+                summary.LinesValid += int.Parse(linesValid.FirstOrDefault()?.Value ?? "0", CultureInfo.InvariantCulture);
 
                 var branchR = from item in coverage.Attributes()
                               where item.Name == "branch-rate"
@@ -203,7 +203,7 @@ namespace CodeCoverageSummary
 
                 if (branchR.Any())
                 {
-                    summary.BranchRate += double.TryParse(branchR.First().Value, CultureInfo.InvariantCulture, out double bRate) ? bRate : 0;
+                    summary.BranchRate += double.TryParse(branchR.FirstOrDefault()?.Value ?? "0", CultureInfo.InvariantCulture, out double bRate) ? bRate : 0;
 
                     var branchesCovered = from item in coverage.Attributes()
                                           where item.Name == "branches-covered"
@@ -221,9 +221,6 @@ namespace CodeCoverageSummary
                 // test coverage for individual packages
                 var packages = from item in coverage.Descendants("package")
                                select item;
-
-                if (!packages.Any())
-                    throw new Exception("No package data found");
 
                 int i = 1;
                 foreach (var item in packages)
