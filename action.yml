@@ -1,4 +1,4 @@
-name: 'Code Coverage Summary'
+name: 'Code Coverage Summary (FM)'
 author: 'Irongut <murray.dave@outlook.com>'
 description: 'A GitHub Action that reads Cobertura format code coverage files and outputs a text or markdown summary.'
 branding:
