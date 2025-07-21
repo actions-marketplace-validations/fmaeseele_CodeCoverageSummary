@@ -1,11 +1,14 @@
-﻿using CommandLine;
-using Microsoft.Extensions.FileSystemGlobbing;
-using System;
+﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
 using System.Xml.Linq;
+
+using CommandLine;
+
+using Microsoft.Extensions.FileSystemGlobbing;
 
 namespace CodeCoverageSummary
 {
@@ -21,12 +24,26 @@ namespace CodeCoverageSummary
                                  {
                                      try
                                      {
+                                         string? currentDirectory = null;
+                                         var files = o.Files.Select(f =>
+                                         {
+                                             if (Path.IsPathFullyQualified(f))
+                                             {
+                                                 currentDirectory ??= Path.GetDirectoryName(f);
+                                                 string fileName = Path.GetFileName(f);
+                                                 return fileName;
+                                             }
+                                             else
+                                                 return f;
+                                         }).ToList();
+                                         currentDirectory ??= ".";
+
                                          // use glob patterns to match files
                                          Matcher matcher = new();
-                                         matcher.AddIncludePatterns(o.Files.ToArray());
-                                         IEnumerable<string> matchingFiles = matcher.GetResultsInFullPath(".");
+                                         matcher.AddIncludePatterns(files);
+                                         IEnumerable<string> matchingFiles = matcher.GetResultsInFullPath(currentDirectory);
 
-                                         if (matchingFiles?.Any() == false)
+                                         if (matchingFiles is null || !matchingFiles.Any())
                                          {
                                              Console.WriteLine("Error: No files found matching glob pattern.");
                                              return -2; // error
@@ -47,11 +64,10 @@ namespace CodeCoverageSummary
                                          foreach (var file in matchingFiles)
                                          {
                                              Console.WriteLine($"Coverage File: {file}");
-                                             summary = ParseTestResults(file, summary);
+                                             var resultSummary = ParseTestResults(file, summary);
+                                             if (resultSummary != null)
+                                                 summary = resultSummary;
                                          }
-
-                                         if (summary == null)
-                                             return -2; // error
 
                                          summary.LineRate /= matchingFiles.Count();
                                          summary.BranchRate /= matchingFiles.Count();
@@ -73,7 +89,7 @@ namespace CodeCoverageSummary
                                                  SetThresholds(o.Thresholds);
 
                                              // generate badge
-                                             string badgeUrl = o.Badge ? GenerateBadge(summary) : null;
+                                             string? badgeUrl = o.Badge ? GenerateBadge(summary) : null;
 
                                              // generate output
                                              string output;
@@ -138,10 +154,9 @@ namespace CodeCoverageSummary
                                  _ => -1); // invalid arguments
         }
 
-        private static CodeSummary ParseTestResults(string filename, CodeSummary summary)
+        private static CodeSummary? ParseTestResults(string filename, CodeSummary summaryOrg)
         {
-            if (summary == null)
-                return null;
+            CodeSummary summary = summaryOrg;
 
             try
             {
@@ -162,7 +177,7 @@ namespace CodeCoverageSummary
                 if (!lineR.Any())
                     throw new Exception("Overall line rate not found");
 
-                summary.LineRate += double.Parse(lineR.First().Value);
+                summary.LineRate += double.Parse(lineR.First().Value, CultureInfo.InvariantCulture);
 
                 var linesCovered = from item in coverage.Attributes()
                                    where item.Name == "lines-covered"
@@ -171,7 +186,7 @@ namespace CodeCoverageSummary
                 if (!linesCovered.Any())
                     throw new Exception("Overall lines covered not found");
 
-                summary.LinesCovered += int.Parse(linesCovered.First().Value);
+                summary.LinesCovered += int.Parse(linesCovered.First().Value, CultureInfo.InvariantCulture);
 
                 var linesValid = from item in coverage.Attributes()
                                  where item.Name == "lines-valid"
@@ -180,7 +195,7 @@ namespace CodeCoverageSummary
                 if (!linesValid.Any())
                     throw new Exception("Overall lines valid not found");
 
-                summary.LinesValid += int.Parse(linesValid.First().Value);
+                summary.LinesValid += int.Parse(linesValid.First().Value, CultureInfo.InvariantCulture);
 
                 var branchR = from item in coverage.Attributes()
                               where item.Name == "branch-rate"
@@ -188,19 +203,19 @@ namespace CodeCoverageSummary
 
                 if (branchR.Any())
                 {
-                    summary.BranchRate += double.TryParse(branchR.First().Value, out double bRate) ? bRate : 0;
+                    summary.BranchRate += double.TryParse(branchR.First().Value, CultureInfo.InvariantCulture, out double bRate) ? bRate : 0;
 
                     var branchesCovered = from item in coverage.Attributes()
                                           where item.Name == "branches-covered"
                                           select item;
 
-                    summary.BranchesCovered += int.TryParse(branchesCovered?.First().Value ?? "0", out int bCovered) ? bCovered : 0;
+                    summary.BranchesCovered += int.TryParse(branchesCovered?.FirstOrDefault()?.Value ?? "0", CultureInfo.InvariantCulture, out int bCovered) ? bCovered : 0;
 
                     var branchesValid = from item in coverage.Attributes()
                                         where item.Name == "branches-valid"
                                         select item;
 
-                    summary.BranchesValid += int.TryParse(branchesValid?.First().Value ?? "0", out int bValid) ? bValid : 0;
+                    summary.BranchesValid += int.TryParse(branchesValid?.FirstOrDefault()?.Value ?? "0", CultureInfo.InvariantCulture, out int bValid) ? bValid : 0;
                 }
 
                 // test coverage for individual packages
@@ -216,9 +231,9 @@ namespace CodeCoverageSummary
                     CodeCoverage packageCoverage = new()
                     {
                         Name = string.IsNullOrWhiteSpace(item.Attribute("name")?.Value) ? $"{Path.GetFileNameWithoutExtension(filename)} Package {i}" : item.Attribute("name").Value,
-                        LineRate = double.Parse(item.Attribute("line-rate")?.Value ?? "0"),
-                        BranchRate = double.TryParse(item.Attribute("branch-rate")?.Value ?? "0", out double bRate) ? bRate : 0,
-                        Complexity = double.TryParse(item.Attribute("complexity")?.Value ?? "0", out double complex) ? complex : 0
+                        LineRate = double.Parse(item.Attribute("line-rate")?.Value ?? "0", CultureInfo.InvariantCulture),
+                        BranchRate = double.TryParse(item.Attribute("branch-rate")?.Value ?? "0", CultureInfo.InvariantCulture, out double bRate) ? bRate : 0,
+                        Complexity = double.TryParse(item.Attribute("complexity")?.Value ?? "0", CultureInfo.InvariantCulture, out double complex) ? complex : 0
                     };
                     summary.Packages.Add(packageCoverage);
                     summary.Complexity += packageCoverage.Complexity;
@@ -303,7 +318,7 @@ namespace CodeCoverageSummary
             }
         }
 
-        private static string GenerateTextOutput(CodeSummary summary, string badgeUrl, bool indicators, bool hideBranchRate, bool hideComplexity)
+        private static string GenerateTextOutput(CodeSummary summary, string? badgeUrl, bool indicators, bool hideBranchRate, bool hideComplexity)
         {
             StringBuilder textOutput = new();
 
@@ -352,7 +367,7 @@ namespace CodeCoverageSummary
             {
                 markdownOutput.Append($"{package.Name} | {package.LineRate * 100:N0}%")
                               .Append(hideBranchRate ? string.Empty : $" | {package.BranchRate * 100:N0}%")
-                              .Append(hideComplexity ? string.Empty : (package.Complexity % 1 == 0) ? $" | {package.Complexity}" : $" | {package.Complexity:N4}" )
+                              .Append(hideComplexity ? string.Empty : (package.Complexity % 1 == 0) ? $" | {package.Complexity}" : $" | {package.Complexity:N4}")
                               .AppendLine(indicators ? $" | {GenerateHealthIndicator(package.LineRate)}" : string.Empty);
             }
 

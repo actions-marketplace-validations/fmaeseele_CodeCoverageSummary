@@ -3,6 +3,13 @@
 ##
 ## Get latest from https://github.com/github/gitignore/blob/master/VisualStudio.gitignore
 
+# Visual Studio auto generated files
+run/
+publish/
+target/
+
+# Visual Studio c# launchSettings profiles
+**/Properties/launchSettings.json
 [Rr]esource.designer.cs
 *cert.der
 
