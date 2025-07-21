@@ -183,8 +183,8 @@ namespace CodeCoverageSummary
                                    where item.Name == "lines-covered"
                                    select item;
 
-                //if (!linesCovered.Any())
-                //    throw new Exception("Overall lines covered not found");
+                if (!linesCovered.Any())
+                    throw new Exception("Overall lines covered not found");
 
                 summary.LinesCovered += int.Parse(linesCovered.FirstOrDefault()?.Value ?? "0", CultureInfo.InvariantCulture);
 
@@ -192,8 +192,8 @@ namespace CodeCoverageSummary
                                  where item.Name == "lines-valid"
                                  select item;
 
-                //if (!linesValid.Any())
-                //    throw new Exception("Overall lines valid not found");
+                if (!linesValid.Any())
+                    throw new Exception("Overall lines valid not found");
 
                 summary.LinesValid += int.Parse(linesValid.FirstOrDefault()?.Value ?? "0", CultureInfo.InvariantCulture);
 
@@ -203,7 +203,7 @@ namespace CodeCoverageSummary
 
                 if (branchR.Any())
                 {
-                    summary.BranchRate += double.TryParse(branchR.FirstOrDefault()?.Value ?? "0", CultureInfo.InvariantCulture, out double bRate) ? bRate : 0;
+                    summary.BranchRate += double.TryParse(branchR.First().Value, CultureInfo.InvariantCulture, out double bRate) ? bRate : 0;
 
                     var branchesCovered = from item in coverage.Attributes()
                                           where item.Name == "branches-covered"
@@ -237,11 +237,13 @@ namespace CodeCoverageSummary
                     i++;
                 }
 
+                Console.WriteLine($"Filename: {filename} Summary: {summary.Packages.First().Name}{Environment.NewLine} {summary}");
+
                 return summary;
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Parsing Error: {ex.Message} - {filename}");
+                Console.WriteLine($"Filename: {filename} Parsing Error: {ex.Message}");
                 return null;
             }
         }

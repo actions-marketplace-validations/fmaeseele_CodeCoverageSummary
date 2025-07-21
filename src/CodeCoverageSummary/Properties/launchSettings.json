@@ -2,7 +2,7 @@
   "profiles": {
     "CodeCoverageSummary": {
       "commandName": "Project",
-      "commandLineArgs": "--files \"C:\\Dev\\SAP\\Sap.Ldc.Server.Standalone\\target\\UnitTestsResults\\*.cobertura.xml\" --format=markdown --badge true --thresholds=\"85 90\" --fail true"
+      "commandLineArgs": "--files \"C:\\Dev\\SAP\\CodeCoverageSummary\\testfiles\\*.cobertura.xml\" --format=text --badge true --thresholds=\"85 90\" --fail false"
     },
     "Docker": {
       "commandName": "Docker",
